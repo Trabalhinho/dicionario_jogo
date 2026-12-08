@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forja de Palavras</title>
+<style>
+:root{--bg:#120b08;--card:#1e130e;--ink:#f4e6d8;--mut:#a38b78;--line:#3a261b}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0,#3a1708,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.5 Georgia,serif;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:32px 16px}
+h1{text-align:center;font-size:2rem;margin:0 0 4px;color:#ffb347}
+h2{font-size:1.1rem;color:#ffb347;margin:0 0 10px}
+.sub{text-align:center;color:var(--mut);margin-bottom:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+input,select{width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:#2a1a12;color:var(--ink);font:inherit}
+input[readonly]{font-weight:bold;font-size:1.2rem}
+select{margin-top:6px;font-size:.9rem}
+button{cursor:pointer;font:inherit;border:0;border-radius:8px;padding:12px 22px;color:#fff}
+.fire{background:linear-gradient(180deg,#ffd23f,#ff7a18 45%,#c1121f);font-weight:bold;font-size:1.1rem;box-shadow:0 0 18px #ff7a1866;text-shadow:0 1px 2px #0008}
+.fire:hover{filter:brightness(1.15)}
+.alt{background:#3a261b}.ok{background:#2f7d4f}.sm{padding:6px 12px;font-size:.85rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.search{display:flex;gap:10px}.search button{background:#7a3b14;white-space:nowrap}
+.big{font-size:2.4rem;text-align:center;color:#ffd23f;margin:8px 0;text-shadow:0 0 16px #ff7a18aa;word-break:break-word}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.chip{background:#3a261b;border:1px solid #7a3b14;border-radius:6px;padding:2px 10px}
+.pulse{text-align:center;font-size:1.3rem;animation:p 0.6s infinite alternate}
+@keyframes p{from{opacity:.4}to{opacity:1}}
+.slot{margin-bottom:12px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.mut{color:var(--mut)}.c{text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>⚒ Forja de Palavras</h1>
+<p class="sub">Dicionário da sua língua exclusiva</p>
+<p class="sub" id="status" style="margin-top:-16px;font-size:.85rem"></p>
+
+<section id="login" hidden>
+  <div class="card">
+    <h2>Entrar</h2>
+    <div class="slot"><input id="lu" placeholder="Login" autocomplete="username"></div>
+    <div class="slot"><input id="lp" type="password" placeholder="Senha" autocomplete="current-password"></div>
+    <p id="lerr" class="mut"></p>
+    <div class="row"><button class="fire" id="lgo">Entrar</button></div>
+  </div>
+</section>
+
+<section id="home" hidden>
+  <div class="card">
+    <div class="search">
+      <input id="q" placeholder="Digite uma palavra em qualquer idioma…" autocomplete="off">
+      <button id="go">Buscar</button>
+    </div>
+    <div id="result" class="c"></div>
+  </div>
+  <div class="card">
+    <h2>Palavras forjadas (<span id="n">0</span>)</h2>
+    <div id="list"></div>
+    <div class="row">
+      <button class="alt sm" id="exp">Exportar JSON</button>
+      <button class="alt sm" id="imp">Importar JSON</button>
+      <button class="alt sm" id="sair" hidden>Sair</button>
+      <input type="file" id="file" accept=".json" hidden>
+    </div>
+  </div>
+</section>
+
+<section id="forge" hidden>
+  <div class="card">
+    <h2>Palavras de origem</h2>
+    <div id="slots"></div>
+  </div>
+  <div class="card"><div id="fresult"></div></div>
+  <div class="row"><button class="alt" id="back">← Voltar</button></div>
+</section>
+</main>
+
+<script>
+/* ---------- Dados: 20 idiomas x 30 conceitos (adicione linhas em RAW para expandir) ---------- */
+const LANGS="en,pt,es,fr,it,de,nl,sv,da,no,pl,cs,ro,tr,id,fi,hu,ca,la,eo".split(",");
+const NAMES="Inglês,Português,Espanhol,Francês,Italiano,Alemão,Holandês,Sueco,Dinamarquês,Norueguês,Polonês,Tcheco,Romeno,Turco,Indonésio,Finlandês,Húngaro,Catalão,Latim,Esperanto".split(",");
+const RAW=`water|água|agua|eau|acqua|Wasser|water|vatten|vand|vann|woda|voda|apă|su|air|vesi|víz|aigua|aqua|akvo
+fire|fogo|fuego|feu|fuoco|Feuer|vuur|eld|ild|ild|ogień|oheň|foc|ateş|api|tuli|tűz|foc|ignis|fajro
+earth|terra|tierra|terre|terra|Erde|aarde|jord|jord|jord|ziemia|země|pământ|toprak|tanah|maa|föld|terra|terra|tero
+sun|sol|sol|soleil|sole|Sonne|zon|sol|sol|sol|słońce|slunce|soare|güneş|matahari|aurinko|nap|sol|sol|suno
+moon|lua|luna|lune|luna|Mond|maan|måne|måne|måne|księżyc|měsíc|lună|ay|bulan|kuu|hold|lluna|luna|luno
+star|estrela|estrella|étoile|stella|Stern|ster|stjärna|stjerne|stjerne|gwiazda|hvězda|stea|yıldız|bintang|tähti|csillag|estrella|stella|stelo
+tree|árvore|árbol|arbre|albero|Baum|boom|träd|træ|tre|drzewo|strom|copac|ağaç|pohon|puu|fa|arbre|arbor|arbo
+stone|pedra|piedra|pierre|pietra|Stein|steen|sten|sten|stein|kamień|kámen|piatră|taş|batu|kivi|kő|pedra|lapis|ŝtono
+river|rio|río|rivière|fiume|Fluss|rivier|flod|flod|elv|rzeka|řeka|râu|nehir|sungai|joki|folyó|riu|flumen|rivero
+sea|mar|mar|mer|mare|Meer|zee|hav|hav|hav|morze|moře|mare|deniz|laut|meri|tenger|mar|mare|maro
+mountain|montanha|montaña|montagne|montagna|Berg|berg|berg|bjerg|fjell|góra|hora|munte|dağ|gunung|vuori|hegy|muntanya|mons|monto
+wind|vento|viento|vent|vento|Wind|wind|vind|vind|vind|wiatr|vítr|vânt|rüzgâr|angin|tuuli|szél|vent|ventus|vento
+night|noite|noche|nuit|notte|Nacht|nacht|natt|nat|natt|noc|noc|noapte|gece|malam|yö|éjszaka|nit|nox|nokto
+day|dia|día|jour|giorno|Tag|dag|dag|dag|dag|dzień|den|zi|gün|hari|päivä|nap|dia|dies|tago
+life|vida|vida|vie|vita|Leben|leven|liv|liv|liv|życie|život|viață|hayat|hidup|elämä|élet|vida|vita|vivo
+death|morte|muerte|mort|morte|Tod|dood|död|død|død|śmierć|smrt|moarte|ölüm|kematian|kuolema|halál|mort|mors|morto
+light|luz|luz|lumière|luce|Licht|licht|ljus|lys|lys|światło|světlo|lumină|ışık|cahaya|valo|fény|llum|lux|lumo
+blood|sangue|sangre|sang|sangue|Blut|bloed|blod|blod|blod|krew|krev|sânge|kan|darah|veri|vér|sang|sanguis|sango
+heart|coração|corazón|cœur|cuore|Herz|hart|hjärta|hjerte|hjerte|serce|srdce|inimă|kalp|hati|sydän|szív|cor|cor|koro
+hand|mão|mano|main|mano|Hand|hand|hand|hånd|hånd|ręka|ruka|mână|el|tangan|käsi|kéz|mà|manus|mano
+house|casa|casa|maison|casa|Haus|huis|hus|hus|hus|dom|dům|casă|ev|rumah|talo|ház|casa|domus|domo
+bird|pássaro|pájaro|oiseau|uccello|Vogel|vogel|fågel|fugl|fugl|ptak|pták|pasăre|kuş|burung|lintu|madár|ocell|avis|birdo
+wolf|lobo|lobo|loup|lupo|Wolf|wolf|varg|ulv|ulv|wilk|vlk|lup|kurt|serigala|susi|farkas|llop|lupus|lupo
+king|rei|rey|roi|re|König|koning|kung|konge|konge|król|král|rege|kral|raja|kuningas|király|rei|rex|reĝo
+peace|paz|paz|paix|pace|Frieden|vrede|fred|fred|fred|pokój|mír|pace|barış|damai|rauha|béke|pau|pax|paco
+love|amor|amor|amour|amore|Liebe|liefde|kärlek|kærlighed|kjærlighet|miłość|láska|dragoste|aşk|cinta|rakkaus|szerelem|amor|amor|amo
+name|nome|nombre|nom|nome|Name|naam|namn|navn|navn|imię|jméno|nume|isim|nama|nimi|név|nom|nomen|nomo
+voice|voz|voz|voix|voce|Stimme|stem|röst|stemme|stemme|głos|hlas|voce|ses|suara|ääni|hang|veu|vox|voĉo
+war|guerra|guerra|guerre|guerra|Krieg|oorlog|krig|krig|krig|wojna|válka|război|savaş|perang|sota|háború|guerra|bellum|milito
+time|tempo|tiempo|temps|tempo|Zeit|tijd|tid|tid|tid|czas|čas|timp|zaman|waktu|aika|idő|temps|tempus|tempo`;
+const WORDS=RAW.trim().split("\n").map(r=>r.split("|"));
+const W=(c,l)=>WORDS[c]?.[l]||WORDS[c]?.[1]||"";
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const hashWord=s=>{let h=2166136261;for(const ch of norm(s)){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return (h>>>0)%2147483647};
+const meaningOf=e=>e.origem?.[1]||W(e.c,1)||e.source||"palavra desconhecida";
+async function translateWord(word){
+  return Promise.all(LANGS.map(async lang=>{
+    const url="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl="+encodeURIComponent(lang)+"&dt=t&q="+encodeURIComponent(word);
+    const response=await fetch(url);
+    if(!response.ok)throw new Error("translation");
+    const data=await response.json();
+    const result=(data[0]||[]).map(part=>part[0]||"").join("").trim();
+    if(!result)throw new Error("empty translation");
+    return result;
+  }));
+}
+const IDX=new Map();
+WORDS.forEach((r,c)=>r.forEach((w,l)=>{const k=norm(w);if(!IDX.has(k))IDX.set(k,[]);IDX.get(k).push({c,l})}));
+
+/* ---------- Banco de dados compartilhado (Supabase) ---------- */
+/* Preencha com os dados do seu projeto (Project Settings > API). Vazio = modo local. */
+const CONFIG={url:"https://fphsoditunavrgiahmjj.supabase.co",key:"sb_publishable_FWqPBe5QXlWqeuE9-G6CKA_M77GE9xU"};
+const ONLINE=!!(CONFIG.url&&CONFIG.key);
+const KEY="forja_palavras_v1";
+let DB=[];
+const base=()=>CONFIG.url.replace(/\/$/,"");
+const SKEY="forja_sessao_v1";
+let S=null; /* sessão: {access,refresh,exp} */
+async function authReq(body,grant){
+  const r=await fetch(base()+"/auth/v1/token?grant_type="+grant,{method:"POST",headers:{apikey:CONFIG.key,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok)return false;
+  const j=await r.json();
+  S={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in-60)*1000};
+  try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}
+  return true;
+}
+async function token(){
+  if(!S)return null;
+  if(Date.now()>S.exp&&!(await authReq({refresh_token:S.refresh},"refresh_token"))){logout();return null}
+  return S.access;
+}
+const api=async(q,o={})=>{
+  const t=await token();if(!t)throw new Error("auth");
+  return fetch(base()+"/rest/v1/palavras"+q,{...o,headers:{apikey:CONFIG.key,Authorization:"Bearer "+t,"Content-Type":"application/json",...(o.headers||{})}});
+};
+function logout(){
+  S=null;try{localStorage.removeItem(SKEY)}catch(e){}
+  DB=[];tok++;
+  $("home").hidden=true;$("forge").hidden=true;$("login").hidden=false;
+}
+async function doLogin(){
+  const u=$("lu").value.trim().toLowerCase(),p=$("lp").value;
+  if(!u||!p)return;
+  $("lerr").textContent="Entrando…";
+  let ok=false;try{ok=await authReq({email:u.includes("@")?u:u+"@forja.app",password:p},"password")}catch(e){}
+  if(!ok){$("lerr").textContent="Login ou senha incorretos.";return}
+  $("lp").value="";$("lerr").textContent="";showApp();
+}
+function showApp(){$("login").hidden=true;$("home").hidden=false;$("sair").hidden=!ONLINE;refresh()}
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB));return true}catch(e){return false}};
+async function refresh(){
+  if(ONLINE&&!S)return;
+  const st=$("status");
+  try{
+    if(ONLINE){
+      const r=await api("?select=c,forged,origem&order=created_at");
+      if(r.status===401){logout();return}
+      if(!r.ok)throw 0;
+      DB=await r.json();
+      st.textContent="🟢 Banco compartilhado conectado";
+    }else{
+      const d=JSON.parse(localStorage.getItem(KEY));DB=Array.isArray(d)?d:[];
+      st.textContent="⚠ Modo local: configure o Supabase para compartilhar com os amigos";
+    }
+  }catch(e){st.textContent="🔴 Sem conexão com o banco"}
+  renderList();
+}
+async function addWord(e){ /* "ok" | "dup" | "err" */
+  if(!ONLINE){
+    if(DB.some(x=>x.c===e.c||norm(x.forged)===norm(e.forged)))return"dup";
+    DB.push(e);return saveLocal()?"ok":"err";
+  }
+  try{const r=await api("",{method:"POST",body:JSON.stringify(e)});return r.ok?"ok":r.status===409?"dup":"err"}
+  catch(x){return"err"}
+}
+async function delWord(c){
+  if(ONLINE){try{await api("?c=eq."+c,{method:"DELETE"})}catch(e){}}
+  else{DB=DB.filter(x=>x.c!==c);saveLocal()}
+  await refresh();
+}
+
+/* ---------- Utilidades ---------- */
+const $=id=>document.getElementById(id);
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const V="aeiouyáàâãäåæéèêëíìîïóòôõöœøúùûüűőıăąę";
+const SEG=new RegExp("["+V+"]+|[^"+V+"]+","g");
+
+function syl(w){
+  w=w.toLowerCase();
+  const seg=w.match(SEG)||[w];
+  if(seg.filter(s=>V.includes(s[0])).length<2)return[w];
+  const out=[];let cur="";
+  seg.forEach((s,j)=>{
+    if(V.includes(s[0])||j===0||j===seg.length-1){cur+=s;return}
+    if(s.length===1){out.push(cur);cur=s}
+    else{cur+=s[0];out.push(cur);cur=s.slice(1)}
+  });
+  out.push(cur);
+  return out;
+}
+
+/* ---------- Tela inicial ---------- */
+function msg(...n){$("result").replaceChildren(...n)}
+function showFound(word,pt){
+  msg(el("p","Na sua língua, “"+pt+"” é:","mut"),el("div",word,"big"));
+}
+async function search(){
+  const original=$("q").value.trim(),k=norm(original);if(!k)return;
+  msg(el("p","🔎 Procurando e traduzindo…","pulse"));
+  await refresh();
+  const db=DB;
+  const byForged=db.find(e=>norm(e.forged)===k);
+  if(byForged)return msg(el("p","“"+byForged.forged+"” significa “"+meaningOf(byForged)+"”.","mut"),el("div",byForged.forged,"big"));
+  const hits=IDX.get(k);
+  let c,l,words;
+  if(hits){({c,l}=hits[0]);words=WORDS[c].slice();}
+  else{
+    try{words=await translateWord(original);c=hashWord(original);l=LANGS.findIndex((code,i)=>norm(words[i])===k);if(l<0)l=LANGS.indexOf("en");}
+    catch(err){return msg(el("p","Não foi possível consultar o serviço de tradução. Verifique sua conexão e tente novamente.","mut"));}
+  }
+  const existing=db.find(x=>x.c===c);
+  if(existing)return showFound(existing.forged,meaningOf(existing));
+  const button=el("button","⚒ Forjar","fire");
+  button.onclick=()=>startForge(c,l,words,original);
+  const row=el("div",null,"row");row.append(button);
+  msg(el("p","Traduções encontradas para “"+original+"”. Deseja forjar uma nova palavra?"),row);
+}
+function renderList(){
+  const db=DB,box=$("list");$("n").textContent=db.length;
+  box.replaceChildren();
+  if(!db.length)box.append(el("p","Nada forjado ainda.","mut"));
+  db.forEach(e=>{
+    const it=el("div",null,"item");
+    it.append(el("span",e.forged+"  —  "+meaningOf(e)));
+    const d=el("button","✕","alt sm");
+    d.onclick=()=>{if(confirm("Apagar “"+e.forged+"” para todos?"))delWord(e.c)};
+    it.append(d);box.append(it);
+  });
+}
+
+/* ---------- Página da forja ---------- */
+let cur=null,tok=0;
+function startForge(c,l,words,source){
+  const others=shuffle([...LANGS.keys()].filter(x=>x!==l)).slice(0,2);
+  cur={c,langs:[l,...others],words:words.slice(),source,word:""};
+  $("home").hidden=true;$("forge").hidden=false;
+  const slots=$("slots");slots.replaceChildren();
+  cur.langs.forEach((lg,i)=>{
+    const s=el("div",null,"slot");
+    const inp=el("input");inp.readOnly=true;inp.value=cur.words[lg]||"";
+    const sel=el("select");
+    NAMES.forEach((n,j)=>{const o=el("option",n);o.value=j;sel.append(o)});
+    sel.value=lg;
+    sel.onchange=()=>{cur.langs[i]=+sel.value;inp.value=cur.words[cur.langs[i]]||"";forge()};
+    s.append(inp,sel);slots.append(s);
+  });
+  forge();
+}
+function forge(){
+  const t=++tok,box=$("fresult");
+  box.replaceChildren(el("p","🔥 Forjando…","pulse"));
+  setTimeout(()=>{
+    if(t!==tok)return;
+    let parts,word,tries=0;
+    do{
+      parts=[];
+      cur.langs.forEach(l=>{
+        const s=syl(cur.words[l]||"");
+        const n=Math.min(s.length,1+Math.floor(Math.random()*2));
+        shuffle([...s.keys()]).slice(0,n).sort((a,b)=>a-b).forEach(i=>parts.push(s[i]));
+      });
+      parts=shuffle(parts);word=parts.join("");tries++;
+    }while(tries<15&&(word.length<3||cur.langs.some(l=>norm(cur.words[l]||"")===norm(word))));
+    cur.word=word;
+    const chips=el("div",null,"chips");
+    parts.forEach(p=>chips.append(el("span",p,"chip")));
+    const re=el("button","🔥 Reforjar","fire");re.onclick=forge;
+    const sv=el("button","💾 Salvar","ok");sv.onclick=saveWord;
+    const row=el("div",null,"row");row.append(re,sv);
+    box.replaceChildren(el("p","Sílabas sorteadas:","mut c"),chips,el("div",word,"big"),row);
+  },900);
+}
+async function saveWord(){
+  const r=await addWord({c:cur.c,forged:cur.word,origem:cur.words});
+  if(r==="err"){alert("Não foi possível salvar. Verifique a conexão e a configuração do banco.");return}
+  await refresh();
+  if(r==="dup"){
+    const ex=DB.find(x=>x.c===cur.c);
+    if(!ex){alert("Essa palavra já existe com outro significado. Clique em Reforjar.");return}
+    goHome();$("q").value="";return showFound(ex.forged,meaningOf(ex));
+  }
+  goHome();$("q").value="";showFound(cur.word,cur.words[1]||cur.source);
+}
+function goHome(){tok++;$("forge").hidden=true;$("home").hidden=false}
+
+/* ---------- Eventos ---------- */
+$("go").onclick=search;
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter")search()});
+$("back").onclick=goHome;
+$("exp").onclick=()=>{
+  const a=el("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}));
+  a.download="palavras-forjadas.json";a.click();
+};
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+  try{
+    const d=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(d))throw 0;
+    for(const x of d){
+      if(Number.isInteger(x.c)&&typeof x.forged==="string"&&(Array.isArray(x.origem)||WORDS[x.c]))
+        await addWord({c:x.c,forged:x.forged,origem:x.origem||x.from||[]});
+    }
+    await refresh();
+  }catch(err){alert("Arquivo inválido.")}
+  e.target.value="";
+};
+$("lgo").onclick=doLogin;
+$("lp").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()});
+$("sair").onclick=logout;
+try{S=JSON.parse(localStorage.getItem(SKEY))}catch(e){S=null}
+if(!ONLINE||S)showApp();else $("login").hidden=false;
+setInterval(refresh,20000);
+</script>
+</body>
+</html>
